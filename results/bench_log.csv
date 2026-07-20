@@ -1,0 +1,7 @@
+date,label,backend,precision,model,runs,mean_ms,p50_ms,p90_ms,fps,bus_detections
+2026-07-13T14:54:55.110941+00:00,cpu_float32_8thread,cpu,default,yolov11n_det_qcs9075.tflite,50,39.71,38.26,40.60,25.2,bus 0.91; person 0.89; person 0.89; person 0.89; person 0.71
+2026-07-13T14:55:43.931619+00:00,cpu_float32_1thread,cpu,default,yolov11n_det_qcs9075.tflite,50,235.98,235.97,236.39,4.2,bus 0.91; person 0.89; person 0.89; person 0.89; person 0.71
+2026-07-13T14:58:23.609578+00:00,htp_default,htp,default,yolov11n_det_qcs9075.tflite,50,9.27,9.10,9.85,107.9,bus 0.90; person 0.89; person 0.89; person 0.88; person 0.71
+2026-07-13T15:41:55.798402+00:00,cpu_w8a8_8thread,cpu,default,yolov11n_det_w8a8_qcs9075.tflite,50,16.29,15.16,21.04,61.4,person 0.88; person 0.88; person 0.88; bus 0.88; person 0.64
+2026-07-13T15:42:04.609613+00:00,htp_w8a8,htp,default,yolov11n_det_w8a8_qcs9075.tflite,50,6.00,6.02,6.22,166.7,person 0.88; person 0.88; bus 0.86; person 0.86; person 0.69
+2026-07-14T04:06:30.116243+00:00,htp_w8a8_postremoval,htp,default,yolov11n_det_w8a8_qcs9075.tflite,10,6.92,6.53,8.02,144.4,person 0.88; person 0.88; bus 0.86; person 0.86; person 0.69
