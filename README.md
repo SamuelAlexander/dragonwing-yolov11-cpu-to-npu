@@ -75,7 +75,7 @@ Quick definitions so nothing below is a surprise. Each links to further reading 
 
 You'll need:
 
-- A Dragonwing IQ-9075 EVK, already flashed with Ubuntu 24.04 and reachable over SSH. If you haven't done this yet, follow [Edge Impulse's IQ-9075 EVK setup guide](https://docs.edgeimpulse.com/hardware/boards/qualcomm-iq9075-evk) first.
+- A Dragonwing IQ-9075 EVK, already flashed with Ubuntu 24.04 and reachable over SSH. If you haven't done this yet, follow Qualcomm's own guides first: [flash Ubuntu using QDL](https://dragonwingdocs.qualcomm.com/Ubuntu/devices/iq9075-evk/update-software/flash-using-qdl), then [set up the device](https://dragonwingdocs.qualcomm.com/Ubuntu/devices/iq9075-evk/set-up-the-device).
 - A USB webcam (any UVC webcam works; we used a Logitech C922 Pro Stream)
 - A computer to work from (Mac or Linux; the steps below are the same on Windows via WSL)
 - A free account at [aihub.qualcomm.com](https://app.aihub.qualcomm.com)
