@@ -225,7 +225,11 @@ saved 450 frames to car-highway-annotated.mp4
 average 4.2 FPS inference-only
 ```
 
-If your numbers come out close to this, everything is working. Once you're comfortable, point `--source` at your own clip instead, any short `.mp4` works, record one on your phone and `scp` it to the board, or download a free sample from [pexels.com/videos](https://www.pexels.com/videos/).
+If your numbers come out close to this, everything is working.
+
+That 4.2 FPS is LiteRT's default setting of one CPU thread. Add `--threads 8` and the same clip finishes in 39 seconds instead of 120, at 15.6 FPS, with no NPU involved. Every CPU number in this guide leaves the flag off so the comparisons stay on one basis, and because the NPU is about to beat both figures by a wide margin.
+
+Once you're comfortable, point `--source` at your own clip instead, any short `.mp4` works, record one on your phone and `scp` it to the board, or download a free sample from [pexels.com/videos](https://www.pexels.com/videos/).
 
 ![A ladder-loaded GMC work van (truck 0.83), a Penske rental van (truck 0.56), and a car ahead (car 0.83), detected on the CPU at 4.1 FPS](images/car-highway-detection.jpg)
 
@@ -280,7 +284,7 @@ This is the part of the guide that's specific to Qualcomm's chip. Changing one s
 |---|---|---|
 | Code change | none, this is the default | add one setting: `backend="htp"` |
 | Script to use | `video_demo.py` | `video_demo_npu.py` |
-| Speed, this model | ~40 ms/frame (8 CPU threads) | ~9 ms/frame |
+| Speed, this model | ~235 ms/frame at the default 1 thread, ~40 ms/frame with `--threads 8` | ~9 ms/frame |
 | Best for | getting started, simple cases | real-time video, anything speed-sensitive |
 
 First, let's prove it works with a small check. This code needs to run on the board, so create the file on your own computer first (any text editor), save it as `check_npu.py`, then copy it over the same way you copied everything else in Step 2:
@@ -441,7 +445,9 @@ Everything below is background reading, not required to reproduce this guide. [`
 python3 bench.py --model ../models/yolov11n_det_qcs9075.tflite --backend htp --label htp_default
 ```
 
-**CPU: the default is misleading.** LiteRT uses a single CPU thread unless told otherwise. The same float model on all 8 cores runs at 39.71 ms (25.2 FPS) instead of 235.98 ms (4.2 FPS), nearly 6x faster, with no NPU involved at all.
+**CPU: the default is misleading.** LiteRT uses a single CPU thread unless told otherwise. The same float model on all 8 cores runs at 39.71 ms (25.2 FPS) instead of 235.98 ms (4.2 FPS), nearly 6x faster, with no NPU involved at all. The two CPU scripts, `video_demo.py` and `run_yolo11_litert.py`, take `--threads 8` if you want to see it yourself. The NPU script has no such flag, since thread count is a CPU setting.
+
+That 25.2 FPS is the model in isolation, though. Run the whole video pipeline with `--threads 8` and it settles at 15.6 FPS, because eight inference threads now compete with capture, box drawing, and video encoding for the same eight cores. The NPU sidesteps that entirely: it runs the model off-core and hands the CPU back to your application.
 
 **NPU: the actual headline.** 9.27 ms float, 6.00 ms quantized. 4.3x faster than 8-thread CPU, with the CPU cores left free for your application.
 
@@ -466,6 +472,7 @@ Full pipeline speed, same 450-frame clip, start to finish:
 | Pipeline | Wall clock | Inference-only FPS |
 |---|---|---|
 | CPU, video file (Step 4) | 119 s | 4.2 |
+| CPU with `--threads 8`, video file | 39 s | 15.6 |
 | NPU float, video file (Step 7) | 24 s (7 s is one-time setup) | 83.3 |
 | NPU w8a8, video file (Step 8) | 16 s (setup included) | 103.6 |
 

@@ -31,6 +31,8 @@ def main():
     ap.add_argument("--out", default="demo_out.mp4")
     ap.add_argument("--conf", type=float, default=0.4)
     ap.add_argument("--display", action="store_true", help="show a window instead of saving")
+    ap.add_argument("--threads", type=int, default=None,
+                    help="CPU threads; LiteRT uses 1 unless told otherwise (try 8)")
     args = ap.parse_args()
     model_name = os.path.basename(args.model)
 
@@ -46,7 +48,7 @@ def main():
         cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
         cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
 
-    det = YoloDetector(args.model, conf=args.conf)
+    det = YoloDetector(args.model, conf=args.conf, num_threads=args.threads)
 
     if args.display:
         # resizable window without the Qt toolbar; starts at the source size,

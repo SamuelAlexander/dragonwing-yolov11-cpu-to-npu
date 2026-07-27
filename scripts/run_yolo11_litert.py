@@ -64,9 +64,11 @@ def main():
     ap.add_argument("--out", default="out.jpg")
     ap.add_argument("--conf", type=float, default=0.4)
     ap.add_argument("--runs", type=int, default=20)
+    ap.add_argument("--threads", type=int, default=None,
+                    help="CPU threads; LiteRT uses 1 unless told otherwise (try 8)")
     args = ap.parse_args()
 
-    interp = Interpreter(model_path=args.model)
+    interp = Interpreter(model_path=args.model, num_threads=args.threads)
     interp.allocate_tensors()
     inp = interp.get_input_details()[0]
     outs = interp.get_output_details()
@@ -99,7 +101,8 @@ def main():
     keep = nms(boxes, scores)
 
     sx, sy = w0 / iw, h0 / ih
-    print(f"inference: {dt:.1f} ms/run (avg of {args.runs}, CPU via LiteRT)")
+    threads = f", {args.threads} threads" if args.threads else ""
+    print(f"inference: {dt:.1f} ms/run (avg of {args.runs}, CPU via LiteRT{threads})")
     print(f"detections (conf>={args.conf}):")
     results = []
     for i in keep:
