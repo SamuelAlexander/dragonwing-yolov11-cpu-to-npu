@@ -9,7 +9,7 @@ Run YOLOv11 on the Dragonwing IQ-9075: from 4 FPS on the CPU to 166 FPS on the N
 **Time:** About 2 hours, most of it downloads and waiting for cloud jobs  
 **Repository:** https://github.com/SamuelAlexander/dragonwing-yolov11-cpu-to-npu
 
-By the end, you'll have a working object detector on your board, running on the CPU and on the NPU (a chip built just for AI), both on a video file and on a live webcam. Every command below is copy-paste ready and was tested on real hardware.
+By the end, you'll have a working object detector on your board, running on the CPU and on the NPU (a chip built just for AI), both on a video file and on a live webcam. Every command below is copy-paste ready and was tested on real hardware, except the updated export command in Step 1 (see the note there).
 
 ![YOLOv11 detecting a woman playing tennis on the IQ-9075](images/hero.gif)
 
@@ -104,8 +104,10 @@ Then create a virtual environment and install the AI Hub tools:
 ```bash
 python3.12 -m venv ~/qai-hub-env
 source ~/qai-hub-env/bin/activate
-pip install "qai-hub-models[yolov11-det]"
+pip install "qai-hub-models[yolov11-det]==0.59.0"
 ```
+
+> **Gotcha: keep the version.** Newer releases ignore the name in the square brackets, so `ultralytics` is not installed and the export in Step 1 can't load the model (0.70.0, checked 2026-12-26). On a Mac, this Python must also be an arm64 build: with an Intel build, such as Homebrew's under `/usr/local`, pip finds no matching `ai-edge-litert`.
 
 Get your API token from [aihub.qualcomm.com](https://app.aihub.qualcomm.com) → Settings, then connect your computer to your account:
 
@@ -123,11 +125,18 @@ Run this in the same terminal as "Before you start," so the `qai-hub-env` virtua
 This one command uploads YOLOv11n and compiles it specifically for your board's chip:
 
 ```bash
-python -m qai_hub_models.models.yolov11_det.export \
-    --device "Dragonwing IQ-9075 EVK" --output-dir models/
+qai-hub-models export yolov11_det --device "Dragonwing IQ-9075 EVK" \
+    --runtime tflite --precision float \
+    --skip-profiling --skip-inferencing --output-dir models/
 ```
 
-**If it finishes cleanly**, skip to Step 2, your model is in `models/`.
+> **Updated 2026-12-26:** the original command, `python -m qai_hub_models.models.yolov11_det.export`, was removed in `qai-hub-models` 0.64.0. We have not run a full YOLOv11 export with the new command. The YOLO26 version of it ran to the end on 0.59.0.
+
+**If it finishes cleanly**, rename the downloaded file so the rest of the guide's commands match, then go to Step 2:
+
+```bash
+mv models/yolov11_det-tflite-float/yolov11_det.tflite models/yolov11n_det_qcs9075.tflite
+```
 
 **If it stops with this error, that's a known issue, not something you did wrong:**
 
