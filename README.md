@@ -96,7 +96,7 @@ python3.12 --version
 
 If that command isn't found, install it:
 - **Mac:** `brew install python@3.12`
-- **Linux (Ubuntu 24.04):** `sudo apt install python3.12`
+- **Linux (Ubuntu 24.04):** `sudo apt install python3.12 python3.12-venv`
 - **Windows:** use [WSL](https://learn.microsoft.com/en-us/windows/wsl/install), then follow the Linux instructions inside it
 
 Then create a virtual environment and install the AI Hub tools:
@@ -116,7 +116,12 @@ qai-hub configure --api_token YOUR_TOKEN
 qai-hub list-devices | grep -i 9075
 ```
 
-If `Dragonwing IQ-9075 EVK` shows up in the output, you're ready.
+If `Dragonwing IQ-9075 EVK` shows up in the output, you're ready. Last, download this repo and stay in its folder. The steps below copy the scripts, models and test files from it (about 210 MB):
+
+```bash
+git clone https://github.com/SamuelAlexander/dragonwing-yolov11-cpu-to-npu.git
+cd dragonwing-yolov11-cpu-to-npu
+```
 
 ## Step 1: get the model from AI Hub
 
@@ -171,8 +176,10 @@ The board already has the right Python version installed, no version check neede
 ssh <user>@<board-ip>
 mkdir -p ~/projects/dragonwing-yolov11-cpu-to-npu/{scripts,models,results,test-data}
 cd ~/projects/dragonwing-yolov11-cpu-to-npu
+sudo apt update
+sudo apt install -y python3-venv
 python3 -m venv venv
-./venv/bin/pip install ai-edge-litert opencv-python numpy pillow
+./venv/bin/pip install "ai-edge-litert==2.1.6" "opencv-python==5.0.0.93" numpy pillow   # newer versions shift the Step 8 results
 exit
 ```
 
@@ -197,7 +204,7 @@ Every command from here on is run on the board (`ssh` in, then `cd ~/projects/dr
 | `video_demo_npu.py` | Same as above, running on the NPU instead (Step 7) | NPU |
 | `bench.py` | Measure and log inference speed on CPU and NPU (optional, for the curious) | any |
 | `make_chart.py` | Draw the speed comparison chart from `bench.py`'s log (optional) | - |
-| `delegate_probe.py` | Quick check: does a chip accept this model at all? (optional/debug) | any |
+| `delegate_probe.py` | Quick check: does a chip accept this model at all? Run it with a name, e.g. `delegate_probe.py htp_default` (optional/debug) | any |
 
 ## Step 3: detect objects in one image
 
@@ -236,7 +243,7 @@ average 4.2 FPS inference-only
 
 If your numbers come out close to this, everything is working.
 
-That 4.2 FPS is LiteRT's default setting of one CPU thread. Add `--threads 8` and the same clip finishes in 39 seconds instead of 120, at 15.6 FPS, with no NPU involved. Every CPU number in this guide leaves the flag off so the comparisons stay on one basis, and because the NPU is about to beat both figures by a wide margin.
+That 4.2 FPS is LiteRT's default setting of one CPU thread. Add `--threads 8` and the same clip finishes in 39 seconds instead of 120, at 15.6 FPS, with no NPU involved. Unless it says 8 threads, every CPU number in this guide leaves the flag off so the comparisons stay on one basis, and because the NPU is about to beat both figures by a wide margin.
 
 Once you're comfortable, point `--source` at your own clip instead, any short `.mp4` works, record one on your phone and `scp` it to the board, or download a free sample from [pexels.com/videos](https://www.pexels.com/videos/).
 
@@ -249,10 +256,12 @@ The output video plays at the clip's normal speed; 4.2 FPS is how fast the board
 Plug a USB webcam into the board and check it's detected:
 
 ```bash
-ls /dev/video*
+grep . /sys/class/video4linux/video*/name
 ```
 
-You should see `/dev/video0` and `/dev/video1`. If not, unplug and firmly reconnect the webcam (try a different USB port), then check again.
+Look for your webcam's name. If it shows up twice, use the lower number. `cam-req-mgr` and `cam_sync` are the board's own camera driver, not your webcam. If your webcam isn't listed, unplug and firmly reconnect it (try a different USB port), then check again.
+
+The scripts open `/dev/video0`. If your webcam has another number, add it to the webcam commands here and in Step 7, for example `--source 2` for `/dev/video2`.
 
 **Option A: save to a video file (works over plain SSH).**
 
@@ -296,7 +305,17 @@ This is the part of the guide that's specific to Qualcomm's chip. Changing one s
 | Speed, this model | ~235 ms/frame at the default 1 thread, ~40 ms/frame with `--threads 8` | ~9 ms/frame |
 | Best for | getting started, simple cases | real-time video, anything speed-sensitive |
 
-First, let's prove it works with a small check. This code needs to run on the board, so create the file on your own computer first (any text editor), save it as `check_npu.py`, then copy it over the same way you copied everything else in Step 2:
+The NPU needs Qualcomm's QNN delegate on the board. Check for it, and install it if it's missing:
+
+```bash
+ls -l /usr/lib/libQnnTFLiteDelegate.so      # already there? skip the next two lines
+sudo apt-add-repository -y ppa:ubuntu-qcom-iot/qcom-ppa
+sudo apt install -y libqnn1
+```
+
+I ran version 2.46. The archive now offers 2.49, which I haven't tested with this guide.
+
+Now let's prove it works with a small check. This code needs to run on the board, so create the file on your own computer first (any text editor), save it as `check_npu.py`, then copy it over the same way you copied everything else in Step 2:
 
 ```bash
 scp check_npu.py <user>@<board-ip>:projects/dragonwing-yolov11-cpu-to-npu/scripts/
@@ -384,7 +403,7 @@ This step is not required to finish the guide. It shrinks the model further so t
 
 **What quantization is:** the model's numbers are normally 32-bit floats. Shrinking them to 8-bit integers makes the model smaller and lets the NPU's fastest circuits handle it, at a small, usually unnoticeable accuracy cost. To do this, AI Hub needs a handful of real sample images ("calibration data") to learn the right number ranges.
 
-This runs on your computer, in the same `qai-hub-env` from Step 1. The code below is the full picture, but note that `my_list_of_26_tensors` is a placeholder: you'll need to load and preprocess your own set of about 20-30 images into that format first (each one a `(1, 3, 640, 640)` tensor). We used `bus.jpg` plus frames sampled from a few unrelated video clips.
+This runs on your computer, in the same `qai-hub-env` from Step 1. The code below is the full picture, but note that `my_list_of_26_tensors` is a placeholder: you'll need to load and preprocess your own set of about 20-30 images into that format first (each one a `(1, 3, 640, 640)` float32 tensor, RGB, with values from 0 to 1). We used `bus.jpg` plus frames sampled from a few unrelated video clips.
 
 ```python
 import qai_hub as hub
@@ -442,17 +461,29 @@ Same five objects, scores within a few points of the original, boxes shifted sli
 
 ![The same two vans and car as Step 4's image, now detected by the quantized model on the NPU with a 102.3 FPS overlay](images/npu-highway-still.jpg)
 
-This is the exact same frame as Step 4's image: the corner overlay went from 4.1 FPS to 102.3, and the scores shifted a few points (the Penske van reads `truck` 0.69 instead of 0.56). Score shifts like that are quantization at work, not the NPU; the same quantized file gives the same answers on the CPU too.
+This is the exact same frame as Step 4's image: the corner overlay went from 4.1 FPS to 102.3, and the scores shifted a few points (the Penske van reads `truck` 0.69 instead of 0.56). Score shifts like that are quantization at work, not the NPU; the same quantized file finds the same five objects in `bus.jpg` on the CPU too, with scores within 0.05.
 
-One technical note if you write your own loading code: the quantized model's input shape came back as `(1, 3, 640, 640)` instead of the original `(1, 640, 640, 3)`. `yolo_common.py` already detects and handles both automatically.
+One technical note if you write your own loading code: the quantized model's input shape came back as `(1, 3, 640, 640)` instead of the original `(1, 640, 640, 3)`. `yolo_common.py` already detects and handles both automatically. `run_yolo11_litert.py` from Step 3 doesn't, so use it with the float model only.
 
 ## Optional: how we measured everything (CPU vs NPU)
 
 Everything below is background reading, not required to reproduce this guide. [`scripts/bench.py`](scripts/bench.py) is the tool behind every timing number above: it loads one chip configuration, runs 50 timed passes, and logs mean/p50/p90 timing plus a correctness check to [`results/bench_log.csv`](results/bench_log.csv).
 
 ```bash
-python3 bench.py --model ../models/yolov11n_det_qcs9075.tflite --backend htp --label htp_default
+../venv/bin/python bench.py --model ../models/yolov11n_det_qcs9075.tflite --backend htp --label htp_default
 ```
+
+That's the NPU row for the float model. For the CPU rows use `--backend cpu`, which runs 8 threads unless you add `--threads 1`. For the w8a8 rows, point `--model` at the w8a8 file.
+
+To draw the chart from that log, install `matplotlib` and make the folder it writes to:
+
+```bash
+../venv/bin/pip install matplotlib
+mkdir -p ../images
+../venv/bin/python make_chart.py
+```
+
+It only draws rows with the labels `cpu_float32_1thread`, `cpu_float32_8thread`, `htp_default`, `cpu_w8a8_8thread` and `htp_w8a8`, so use those for `--label`.
 
 **CPU: the default is misleading.** LiteRT uses a single CPU thread unless told otherwise. The same float model on all 8 cores runs at 39.71 ms (25.2 FPS) instead of 235.98 ms (4.2 FPS), nearly 6x faster, with no NPU involved at all. The two CPU scripts, `video_demo.py` and `run_yolo11_litert.py`, take `--threads 8` if you want to see it yourself. The NPU script has no such flag, since thread count is a CPU setting.
 
